@@ -16,10 +16,10 @@ Runtime log, error and notification messages are English too. `README-ja.md` is 
 - Retention deletion (`shutil.rmtree` / `os.remove`) must match the real directory and file names and must not delete valid backups.
 - Secrets (`config.json`, the temporary `conf` file with the DB password, SSH key details) are never committed, logged or sent to Discord, and the `conf` file is removed after use.
 - New config keys are documented in `README.md` and `README-ja.md`.
+- Behavior changes come with tests under `tests/` that would fail without the change.
 - Commit and PR titles follow Conventional Commits.
 
 ## Do not flag
 
 - `shell=True` as such, when there is no concrete injection concern.
-- The absence of automated tests (CI only builds the Docker image and runs hadolint).
 - Minor overruns of the 79-character line length.
