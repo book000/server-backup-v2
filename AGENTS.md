@@ -23,19 +23,22 @@ A Python tool that backs up Linux servers on a regular basis.
 ```bash
 pip install -U -r requirements.txt        # install dependencies
 python -m py_compile src/*.py             # syntax check (there is no lint or format tool)
-python -m unittest discover -s tests          # run the regression tests (stdlib only; needs requirements.txt installed)
+python -m unittest discover -s tests      # run the tests (needs requirements.txt; tests with a missing external tool are skipped)
 python -m src -f config.json              # run both backups; add -m db or -m full to run one
 docker compose up                         # run in Docker (needs ./configs/config.json and ./configs/keys/id_rsa)
 ./SystemdFiles/install-systemd.sh         # install and start the systemd timer (daily 08:00)
 ```
 
-CI only builds the Docker image (`.github/workflows/docker.yml`, reusable workflow from `book000/templates`) and lints the Dockerfile with hadolint (`hadolint-ci.yml`). The regression tests under `tests/` are not run by CI.
+CI builds the Docker image (`.github/workflows/docker.yml`, reusable workflow from `book000/templates`) and lints the Dockerfile with hadolint (`hadolint-ci.yml`).
+The `test` stage of the `Dockerfile` runs the tests under coverage (pinned in `requirements-dev.txt`, printed report, no threshold) with `REQUIRE_ALL_TOOLS=1`, so a missing external tool is an error instead of a skip.
+The final stage depends on it, so a failing test fails `docker build .` and the required Docker check in CI.
 
 ## Structure
 
 - `src/__main__.py`: CLI entry point (`-f` config path, `-m db|full`), `BaseBackup`, `DBBackup`, `FullBackup`, and the DB backup helpers `find_previous_backup`, `list_date_dirs`, `prune_expired_date_dir`.
 - `src/__init__.py`: helpers `get_connection`, `byte_format`, `log`, `get_directory_size`, `send_discord_message`, `notify`, `run_pipeline` (runs a shell command through `/bin/bash` with `set -o pipefail`).
-- `tests/test_pipeline_failures.py`: stdlib `unittest` regression checks, using fake executables on `PATH`, that a failing `mysqldump` or `tar` inside a pipe stops the run before the success notification and the retention cleanup.
+- `tests/`: stdlib `unittest` tests (`test_*.py`) that use temporary directories and fake executables on `PATH`.
+  `tests/helpers.py` holds the shared fixtures and `require_tools`, which marks tests that need an external tool.
 - `src/config.py`: `Config` loads the JSON config into upper-case attributes. `getValue(key, default)` exits when a key without a default is missing, so a new required key needs no extra check. Keys under `db` and `full` are read only when the matching `enable` is true; otherwise the attributes are `None`.
 - `src/rsync.sh`: wraps `rsync` over SSH with `expect` to answer the key passphrase prompt; the passphrase comes from the `SSH_PASSPHRASE` environment variable and the host key mode from `-k`. `FullBackup` runs it with `src/` as the working directory.
 - `SystemdFiles/`: `server-backup-v2.service` (runs as root, `git pull` then `venv/bin/python -m src`), the daily timer and the installer.
